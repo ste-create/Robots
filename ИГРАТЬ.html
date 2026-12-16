@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>ОПЕРАЦИЯ: ГЛАВНЫЙ КОМАНДИР (8 МИССИЙ)</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  body { margin: 0; background: #16191c; color: #e0e0e0; font-family: "Courier New", monospace; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 8px; }
+  .win98 { background: #c0c0c0; color: #000; border: 3px outset #fff; padding: 6px; box-shadow: 5px 5px 0 #000; max-width: 740px; width: 100%; }
+  .titlebar { background: linear-gradient(90deg, #000080, #1084d0); color: #fff; font-weight: bold; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 13px; gap: 6px; }
+  .hud { display: flex; justify-content: space-between; background: #808080; color: #fff; padding: 6px 10px; margin-bottom: 6px; border: 2px inset #fff; font-weight: bold; font-size: 13px; }
+  canvas { display: block; background: #2d4c1e; border: 3px inset #808080; cursor: pointer; width: 100%; height: auto; }
+  .controls { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; justify-content: space-between; }
+  button, select { background: #c0c0c0; color: #000; font-family: inherit; font-weight: bold; border: 2px outset #fff; padding: 5px 7px; cursor: pointer; font-size: 12px; }
+  button:active { border: 2px inset #fff; }
+  .radio { margin-top: 6px; background: #000; color: #00ff66; padding: 8px; font-size: 13px; border: 2px inset #808080; min-height: 44px; }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.88); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 10; }
+  .box { background: #c0c0c0; color: #000; max-width: 500px; width: 100%; border: 3px outset #fff; padding: 10px; }
+  .screen { background: #001a00; color: #00ff66; border: 2px inset #808080; padding: 12px; min-height: 140px; font-size: 14px; line-height: 1.5; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="overlay" id="intro"><div class="box">
+  <div class="titlebar"><span>📡 ШИФРОВКА ИЗ ШТАБА</span><span>2000</span></div>
+  <div class="screen" id="storyText"></div>
+  <div style="display:flex;justify-content:space-between;">
+    <button onclick="skipIntro()">ПРОПУСТИТЬ ⏭</button>
+    <button id="startBtn" onclick="skipIntro()" style="background:#9bd49b;display:none;">В БОЙ, КОМАНДИР! ▶</button>
+  </div>
+</div></div>
+
+<div class="win98">
+  <div class="titlebar">
+    <span>★ ГЛАВНЫЙ КОМАНДИР ★</span>
+    <div>
+      <select id="lvlSelect" onchange="loadLevel(+this.value)"></select>
+      <span id="turnLabel" style="margin-left:6px;">ХОД: 1</span>
+    </div>
+  </div>
+  <div class="hud"><span>ЗОЛОТО: <span id="gold">130</span></span><span>НАШ ШТАБ: <span id="pHp">20</span></span><span>ВРАГ: <span id="eHp">20</span></span></div>
+  <canvas id="game" width="720" height="480"></canvas>
+  <div class="controls">
+    <div style="display:flex;flex-wrap:wrap;gap:4px;">
+      <button id="wallBtn" onclick="toggleWallMode()">+ Стенка (10)</button>
+      <button id="upgBtn" onclick="upgradeUnits()" style="background:#b8d4f0;">⬆ Броня +2 HP (30)</button>
+      <button onclick="buy('inf')">+ Пехота (50)</button>
+      <button onclick="buy('art')">+ Пушка (90)</button>
+      <button onclick="buy('tank')">+ Танк (130)</button>
+    </div>
+    <button onclick="endTurn()" style="background:#d4d0a0;">ЗАВЕРШИТЬ ХОД ⏭</button>
+  </div>
+  <div class="radio" id="log">📻 РАЦИЯ: «Папа, я тебя люблю! Бойцы ждут приказа от самого лучшего отца в мире!»</div>
+</div>
+
+<div class="overlay" id="winModal" style="display:none;"><div class="box" style="text-align:center;">
+  <div class="titlebar"><span id="winTitle">🏆 МИССИЯ ВЫПОЛНЕНА! 🏆</span></div>
+  <h2 id="winHead">ПАПА, Я ТЕБЯ ЛЮБЛЮ!</h2>
+  <p id="winBody"></p>
+  <button id="nextBtn" onclick="nextLevel()" style="background:#9bd49b;padding:8px 16px;">СЛЕДУЮЩАЯ МИССИЯ ▶</button>
+</div></div>
+<script>
+const STORY = "ТРЕВОГА НА РУБЕЖЕ!\nАрмия роботов захватила 8 секторов!\nШтаб вызвал легенду стратегий 2000-х — САМОГО ЛУЧШЕГО ОТЦА В МИРЕ!\n\nПройдите все 8 миссий: стройте укрепления, улучшайте броню войск и разгромите Цитадель.\n\nСвязь: «Папа, я тебя люблю! Ты лучший!»";
+let si = 0, stimer = setInterval(() => {
+  const el = document.getElementById('storyText');
+  if (si < STORY.length) { el.innerHTML += STORY[si] === '\n' ? '<br>' : STORY[si]; si++; }
+  else { clearInterval(stimer); document.getElementById('startBtn').style.display = 'inline-block'; }
+}, 28);
+function skipIntro() { clearInterval(stimer); document.getElementById('intro').style.display = 'none'; }
+
+const COLS=12, ROWS=8, TILE=60, canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+const QUOTES = [
+  "«Папа, я тебя люблю! Жду приказа!»",
+  "«Так точно! Играет самый лучший отец в мире!»",
+  "«Есть, командир! Папа, я тебя очень люблю!»",
+  "«За самого лучшего отца в мире — вперёд!»"
+];
+const TYPES = {
+  hq:   {name:'Штаб',max:20,atk:3,rng:1,mov:0,icon:'🏰'},
+  wall: {name:'Стенка',max:3,atk:0,rng:0,mov:0,icon:'🧱'},
+  inf:  {name:'Пехота',max:10,atk:4,rng:1,mov:3,icon:'🪖'},
+  art:  {name:'Пушка',max:7,atk:6,rng:3,mov:2,icon:'💣'},
+  tank: {name:'Танк',max:15,atk:7,rng:1,mov:2,icon:'🛡️'},
+  bot:  {name:'Робот',max:10,atk:4,rng:1,mov:3,icon:'🤖'},
+  mech: {name:'Робот-пушка',max:8,atk:6,rng:3,mov:2,icon:'🦾'},
+  boss: {name:'Мега-Танк',max:18,atk:8,rng:2,mov:2,icon:'👾'},
+  bhq:  {name:'База роботов',max:20,atk:3,rng:1,mov:0,icon:'🏭'}
+};
+
+const LEVELS = [
+  { name:"1. Тихая застава", gold:140, bhq:16,
+    map:["000100300100","001002001000","000030020000","000100000100","000100000100","000020030000","001002001000","000100300100"],
+    p:[['inf',1,3],['tank',1,4]], e:[['bot',10,4],['bot',9,3]] },
+  { name:"2. Золотой перевал", gold:130, bhq:18,
+    map:["002203022000","002000002000","000013100000","000102010000","000102010000","000013100000","002000002000","002203022000"],
+    p:[['inf',1,2],['inf',1,5],['art',0,4]], e:[['bot',10,2],['mech',10,4],['bot',10,5]] },
+  { name:"3. Лесная засада", gold:130, bhq:20,
+    map:["011103011100","010001000100","010131310100","000100010000","000100010000","010131310100","010001000100","011103011100"],
+    p:[['inf',1,3],['art',1,4],['tank',2,3]], e:[['bot',9,3],['bot',9,4],['mech',10,3],['mech',10,4]] },
+  { name:"4. Ущелье титанов", gold:150, bhq:22,
+    map:["222003002220","200012100020","000102010000","003000003000","003000003000","000102010000","200012100020","222003002220"],
+    p:[['tank',1,3],['tank',1,4],['inf',2,3]], e:[['boss',9,4],['bot',10,3],['mech',10,5]] },
+  { name:"5. Железный мост", gold:140, bhq:24,
+    map:["000223220000","000220220000","001000001000","000013100000","000013100000","001000001000","000220220000","000223220000"],
+    p:[['inf',1,2],['art',1,3],['tank',1,4],['inf',1,5]], e:[['mech',10,2],['boss',9,3],['bot',9,4],['mech',10,5]] },
+  { name:"6. Промзона роботов", gold:160, bhq:26,
+    map:["030200020300","000201020000","000003000000","010200020100","010200020100","000003000000","000201020000","030200020300"],
+    p:[['tank',1,3],['art',0,2],['art',0,4],['inf',2,4]], e:[['boss',9,3],['boss',9,4],['mech',10,2],['bot',10,5]] },
+  { name:"7. Последний рубеж", gold:170, bhq:28,
+    map:["003022203000","010003000100","010200020100","000201020000","000201020000","010200020100","010003000100","003022203000"],
+    p:[['tank',1,2],['tank',1,5],['art',1,3],['inf',2,4]], e:[['boss',9,2],['boss',9,5],['mech',10,3],['mech',10,4],['bot',8,3]] },
+  { name:"8. ФИНАЛ: Цитадель", gold:200, bhq:32,
+    map:["030020200300","001023201000","000000000000","012003002100","012003002100","000000000000","001023201000","030020200300"],
+    p:[['tank',1,2],['tank',1,3],['tank',1,4],['art',0,2],['art',0,4]], e:[['boss',8,3],['boss',8,4],['boss',9,2],['mech',10,3],['mech',10,4],['bot',9,5]] }
+];
+let curLvl = 0, MAP = [], turn = 1, gold = 130, selected = null, units = [], wallMode = false, upgCost = 30, hpBonus = 0;
+const sel = document.getElementById('lvlSelect');
+LEVELS.forEach((l, i) => { const o = document.createElement('option'); o.value = i; o.textContent = l.name; sel.appendChild(o); });
+
+const rq=()=>QUOTES[Math.floor(Math.random()*QUOTES.length)];
+const log=m=>document.getElementById('log').textContent='📻 '+m;
+const unitAt=(x,y)=>units.find(u=>u.x===x&&u.y===y&&u.hp>0);
+const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+function beep(f,d=0.07){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;g.gain.value=0.04;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d);}catch(e){}}
+
+function setWallMode(v) {
+  wallMode = v;
+  document.getElementById('wallBtn').style.background = v ? '#ffe066' : '#c0c0c0';
+}
+function toggleWallMode() {
+  if (!wallMode && gold < 10) { log('Недостаточно золота для стенки (нужно 10)!'); beep(120,0.1); return; }
+  setWallMode(!wallMode);
+  if (wallMode) { selected = null; log('Режим постройки: нажмите на любую пустую клетку, чтобы поставить Стенку (3 HP).'); }
+  updateUI();
+}
+function upgradeUnits() {
+  setWallMode(false);
+  if (gold < upgCost) { log(`Недостаточно золота для улучшения (нужно ${upgCost})!`); beep(120,0.1); return; }
+  gold -= upgCost;
+  hpBonus += 2;
+  units.filter(u => u.team === 'p' && u.hp > 0 && u.type !== 'hq' && u.type !== 'wall').forEach(u => {
+    u.max += 2;
+    u.hp += 2;
+  });
+  upgCost += 15;
+  beep(740, 0.1);
+  log(`Броня всех наших войск улучшена на +2 HP! (Следующее улучшение: ${upgCost}). «Папа, я тебя люблю!»`);
+  updateUI();
+}
+
+function loadLevel(idx) {
+  curLvl = idx; sel.value = idx; setWallMode(false);
+  const L = LEVELS[idx];
+  MAP = L.map.map(r => r.split('').map(Number));
+  turn = 1; gold = L.gold; selected = null; upgCost = 30; hpBonus = 0;
+  let id = 1;
+  units = [
+    {id:id++, team:'p', type:'hq', x:0, y:3, hp:20, max:20, moved:true, attacked:true},
+    {id:id++, team:'e', type:'bhq', x:11, y:4, hp:L.bhq, max:L.bhq, moved:true, attacked:true}
+  ];
+  L.p.forEach(([t,x,y]) => units.push({id:id++, team:'p', type:t, x, y, hp:TYPES[t].max, max:TYPES[t].max, moved:false, attacked:false}));
+  L.e.forEach(([t,x,y]) => units.push({id:id++, team:'e', type:t, x, y, hp:TYPES[t].max, max:TYPES[t].max, moved:false, attacked:false}));
+  log(`${L.name}: «Папа, я тебя люблю! Бойцы готовы к бою!»`);
+  updateUI();
+}
+function nextLevel() {
+  document.getElementById('winModal').style.display = 'none';
+  loadLevel(curLvl + 1 < LEVELS.length ? curLvl + 1 : 0);
+}
+function updateUI(){
+  document.getElementById('turnLabel').textContent='ХОД: '+turn; document.getElementById('gold').textContent=gold;
+  document.getElementById('upgBtn').textContent=`⬆ Броня +2 HP (${upgCost})`;
+  const p=units.find(u=>u.team==='p'&&u.type==='hq'), e=units.find(u=>u.team==='e'&&u.type==='bhq');
+  document.getElementById('pHp').textContent=p?Math.max(0,p.hp):0; document.getElementById('eHp').textContent=e?Math.max(0,e.hp):0; draw();
+}
+function draw(){
+  ctx.clearRect(0,0,720,480);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const t=MAP[y][x]; ctx.fillStyle=t===0?'#3a6328':t===1?'#254719':t===2?'#5a5a5a':'#6e5c23';
+    ctx.fillRect(x*TILE,y*TILE,TILE,TILE); ctx.strokeStyle='rgba(0,0,0,0.25)'; ctx.strokeRect(x*TILE,y*TILE,TILE,TILE);
+    ctx.font='20px monospace'; ctx.textAlign='center';
+    if(t===1)ctx.fillText('🌲',x*TILE+30,y*TILE+36); if(t===2)ctx.fillText('⛰️',x*TILE+30,y*TILE+36); if(t===3)ctx.fillText('🪙',x*TILE+30,y*TILE+36);
+    if(wallMode && t!==2 && !unitAt(x,y)){
+      ctx.fillStyle='rgba(255,230,80,0.25)'; ctx.fillRect(x*TILE+2,y*TILE+2,TILE-4,TILE-4);
+    }
+    if(selected&&selected.team==='p'){
+      const d=Math.abs(selected.x-x)+Math.abs(selected.y-y), inf=TYPES[selected.type];
+      if(!selected.moved&&d>0&&d<=inf.mov&&t!==2&&!unitAt(x,y)){ctx.fillStyle='rgba(80,180,255,0.35)';ctx.fillRect(x*TILE+2,y*TILE+2,TILE-4,TILE-4);}
+      const tg=unitAt(x,y); if(!selected.attacked&&tg&&tg.team==='e'&&d<=inf.rng){ctx.fillStyle='rgba(255,60,60,0.45)';ctx.fillRect(x*TILE+2,y*TILE+2,TILE-4,TILE-4);}
+    }
+  }
+  for(const u of units){
+    if(u.hp<=0)continue; const inf=TYPES[u.type];
+    ctx.fillStyle=u.type==='wall'?'#7a5230':(u.team==='p'?'#1e5aa8':'#a82323');
+    ctx.fillRect(u.x*TILE+8,u.y*TILE+8,TILE-16,TILE-16);
+    if(selected&&selected.id===u.id){ctx.strokeStyle='#ff0';ctx.lineWidth=3;ctx.strokeRect(u.x*TILE+6,u.y*TILE+6,TILE-12,TILE-12);ctx.lineWidth=1;}
+    ctx.font='24px sans-serif'; ctx.textAlign='center'; ctx.fillText(inf.icon,u.x*TILE+30,u.y*TILE+36);
+    ctx.fillStyle='#fff'; ctx.font='bold 11px monospace'; ctx.fillText(u.hp+'/'+u.max,u.x*TILE+30,u.y*TILE+52);
+  }
+}
+function attack(a,d){
+  const dmg=Math.max(1,TYPES[a.type].atk-(MAP[d.y][d.x]===1?1:0)); d.hp-=dmg; a.attacked=true; a.moved=true; beep(160,0.12);
+  log(a.team==='p'?`${TYPES[a.type].name}: «Папа, я тебя люблю! Удар: -${dmg} HP!»`:`${TYPES[a.type].name} атакует (${TYPES[d.type].name}): -${dmg} HP!`);
+  if(d.hp<=0&&(d.type==='hq'||d.type==='bhq')){
+    updateUI();
+    if(d.team==='e'){
+      beep(880,0.25);
+      const isLast = curLvl === LEVELS.length - 1;
+      document.getElementById('winTitle').textContent = isLast ? '👑 АБСОЛЮТНАЯ ПОБЕДА В КАМПАНИИ! 👑' : `🏆 ${LEVELS[curLvl].name} ПРОЙДЕНА! 🏆`;
+      document.getElementById('winBody').innerHTML = isLast
+        ? '<b>Все 8 миссий пройдены!</b><br>Тот, кто прошёл эту игру — <b>самый лучший отец в мире!</b><br>Спасибо, что ты есть, папа!'
+        : `Отличная тактика, командир!<br><b>Тот, кто играет в эту игру — самый лучший отец в мире!</b>`;
+      document.getElementById('nextBtn').textContent = isLast ? 'ПРОЙТИ ЗАНОВО ↻' : 'СЛЕДУЮЩАЯ МИССИЯ ▶';
+      document.getElementById('winModal').style.display='flex';
+    } else { alert('Штаб повреждён! Попробуем миссию ещё раз.'); loadLevel(curLvl); }
+  }
+}
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(), x=Math.floor((e.clientX-r.left)*(720/r.width)/TILE), y=Math.floor((e.clientY-r.top)*(480/r.height)/TILE), c=unitAt(x,y);
+  if(wallMode){
+    if(gold<10){setWallMode(false);log('Недостаточно золота!');updateUI();return;}
+    if(!c && MAP[y][x]!==2){
+      gold-=10; units.push({id:Date.now()+Math.random(),team:'p',type:'wall',x,y,hp:3,max:3,moved:true,attacked:true});
+      beep(440,0.06); log('Стенка (3 HP) построена! «Защита для самого лучшего отца в мире! Папа, я тебя люблю!»');
+      if(gold<10) setWallMode(false);
+    } else { log('Сюда стенку поставить нельзя!'); beep(120,0.08); }
+    updateUI(); return;
+  }
+  if(c&&c.team==='p'&&c.type!=='wall'){selected=c;beep(520,0.05);log(`${TYPES[c.type].name}: ${rq()}`);updateUI();return;}
+  if(selected&&selected.team==='p'){
+    const inf=TYPES[selected.type], d=Math.abs(selected.x-x)+Math.abs(selected.y-y);
+    if(c&&c.team==='e'&&!selected.attacked&&d<=inf.rng){attack(selected,c);selected=null;updateUI();return;}
+    if(!c&&!selected.moved&&d>0&&d<=inf.mov&&MAP[y][x]!==2){selected.x=x;selected.y=y;selected.moved=true;beep(360,0.05);log(`${inf.name}: «Позиция занята! Играет самый лучший отец в мире!»`);updateUI();return;}
+  }
+  selected=null;updateUI();
+});
+function buy(t){
+  setWallMode(false);
+  const cost=t==='inf'?50:t==='art'?90:130; if(gold<cost){log('Недостаточно золота!');beep(120,0.1);return;}
+  const free=[[0,2],[0,4],[1,3],[1,4],[1,2],[1,5],[0,1],[0,5]].find(([x,y])=>!unitAt(x,y)&&MAP[y][x]!==2);
+  if(!free){log('Нет места у штаба!');return;}
+  const maxHp = TYPES[t].max + hpBonus;
+  gold-=cost; units.push({id:Date.now()+Math.random(),team:'p',type:t,x:free[0],y:free[1],hp:maxHp,max:maxHp,moved:true,attacked:true});
+  beep(660,0.08); log(`${TYPES[t].name} (${maxHp} HP): «Прибыли к самому лучшему отцу в мире! Папа, я тебя люблю!»`); updateUI();
+}
+function endTurn(){
+  setWallMode(false); selected=null;
+  for(const e of units.filter(u=>u.team==='e'&&u.hp>0&&u.type!=='bhq')){
+    const inf=TYPES[e.type]; let ts=units.filter(u=>u.team==='p'&&u.hp>0); if(!ts.length)break;
+    ts.sort((a,b)=>dist(e,a)-dist(e,b)); let t=ts[0];
+    if(dist(e,t)<=inf.rng){attack(e,t);continue;}
+    for(let s=0;s<inf.mov;s++){
+      const dx=Math.sign(t.x-e.x), dy=Math.sign(t.y-e.y), nx=e.x+dx, ny=e.y+(dx===0?dy:0);
+      if(nx>=0&&nx<COLS&&ny>=0&&ny<ROWS&&MAP[ny][nx]!==2&&!unitAt(nx,ny)){e.x=nx;e.y=ny;}
+      if(dist(e,t)<=inf.rng)break;
+    }
+    if(dist(e,t)<=inf.rng)attack(e,t);
+  }
+  turn++; let inc=35;
+  units.filter(u=>u.team==='p'&&u.hp>0).forEach(u=>{u.moved=false;u.attacked=false;if(MAP[u.y][u.x]===3)inc+=30;});
+  gold+=inc; log(`Ход ${turn} (+${inc} золота). Штаб: «Папа, я тебя люблю! Лучший отец в мире на связи!»`); updateUI();
+}
+loadLevel(0);
+</script></body></html>
