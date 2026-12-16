@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head>
+<head><link rel="manifest" href="manifest.json">
 <meta charset="UTF-8">
 <title>ОПЕРАЦИЯ: ГЛАВНЫЙ КОМАНДИР (8 МИССИЙ)</title>
 <style>
@@ -260,4 +260,4 @@ function endTurn(){
   gold+=inc; log(`Ход ${turn} (+${inc} золота). Штаб: «Папа, я тебя люблю! Лучший отец в мире на связи!»`); updateUI();
 }
 loadLevel(0);
-</script></body></html>
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");</script></body></html>

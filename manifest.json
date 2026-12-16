@@ -1,0 +1,15 @@
+{
+  "name": "Операция: Главный Командир",
+  "short_name": "Для Папы",
+  "start_url": "./ИГРАТЬ.html",
+  "display": "standalone",
+  "background_color": "#16191c",
+  "theme_color": "#000080",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23000080'/%3E%3Ctext y='.9em' font-size='80'%3E🛡️%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
