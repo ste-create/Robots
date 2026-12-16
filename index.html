@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
 <title>Мои Игры — Портал в стиле 2000-х</title>
 <style>
   body { margin: 0; background: #14181d; color: #eaeaea; font-family: "Courier New", monospace; padding: 16px; display: flex; justify-content: center; }
@@ -10,35 +11,51 @@
   .win { background: #c0c0c0; color: #000; border: 3px outset #fff; padding: 10px; box-shadow: 6px 6px 0 #000; margin-bottom: 16px; }
   .bar { background: linear-gradient(90deg, #000080, #1084d0); color: #fff; font-weight: bold; padding: 6px 10px; }
   .body { padding: 12px 6px; line-height: 1.5; }
-  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-  a.btn { flex: 1; min-width: 220px; text-align: center; text-decoration: none; font-weight: bold; padding: 12px; color: #000; background: #d4d0a0; border: 2px outset #fff; }
+  .btns { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  a.btn, button.btn { display: block; width: 100%; text-align: center; text-decoration: none; font-family: inherit; font-size: 14px; font-weight: bold; padding: 12px; color: #000; background: #8ecae6; border: 2px outset #fff; cursor: pointer; box-sizing: border-box; }
   a.btn.play { background: #9bd49b; }
-  .slot { background: #a8a8a8; border: 2px inset #fff; padding: 10px; color: #333; font-size: 13px; }
+  .hint { font-size: 12px; color: #222; background: #ffffe1; border: 1px inset #808080; padding: 8px; margin-top: 10px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="win">
-    <div class="bar">★ МОЯ ИГРОВАЯ СТУДИЯ — АРХИВ ИГР ДЛЯ НОУТБУКА ★</div>
-    <div class="body">Добро пожаловать! Здесь собраны мои лёгкие игры в стиле 2000-х. В любую игру можно сыграть прямо в браузере или скачать архивом на ноутбук.</div>
+    <div class="bar">★ МОЯ ИГРОВАЯ СТУДИЯ — ИГРЫ ДЛЯ НОУТБУКА И ТЕЛЕФОНА ★</div>
+    <div class="body">Добро пожаловать! Здесь собраны мои лёгкие игры в стиле 2000-х.</div>
   </div>
 
   <div class="win">
-    <div class="bar">🎮 ИГРА #1: ОПЕРАЦИЯ «ГЛАВНЫЙ КОМАНДИР» (СПЕЦВЫПУСК ДЛЯ ПАПЫ)</div>
+    <div class="bar">🎮 ИГРА #1: ОПЕРАЦИЯ «ГЛАВНЫЙ КОМАНДИР» (ДЛЯ ПАПЫ)</div>
     <div class="body">
       <p><b>Жанр:</b> Пошаговая тактическая стратегия (8 миссий, постройка стенок, прокачка брони).</p>
-      <p><b>Папа, это подарок для тебя!</b> Ничего устанавливать не нужно — запускай прямо в браузере или скачивай на ноутбук.</p>
+      <p><b>Папа, это подарок для тебя!</b> Нажми «Скачать и установить», чтобы игра появилась отдельной иконкой на рабочем столе (работает даже без интернета).</p>
       <div class="btns">
-        <a class="btn play" href="ИГРАТЬ.html">▶ ИГРАТЬ В БРАУЗЕРЕ</a>
-        <a class="btn" href="downloads/strategy-for-dad.zip" download>💾 СКАЧАТЬ ZIP НА НОУТБУК</a>
+        <a class="btn play" href="ИГРАТЬ.html">▶ ИГРАТЬ ПРЯМО СЕЙЧАС</a>
+        <button class="btn" id="installBtn" onclick="installApp()">💾 СКАЧАТЬ И УСТАНОВИТЬ ИГРУ</button>
+      </div>
+      <div class="hint" id="installHint" style="display:none;">
+        Если окно установки не открылось автоматически: нажмите в браузере меню <b>⋮</b> (или значок установки в адресной строке на ноутбуке) → <b>«Установить приложение» / «Добавить на главный экран»</b>.
       </div>
     </div>
   </div>
-
-  <div class="win">
-    <div class="bar">🛠️ СКОРО В КАТАЛОГЕ</div>
-    <div class="body"><div class="slot">[ Слот для следующей игры — в разработке... ]</div></div>
-  </div>
 </div>
+
+<script>
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+async function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  } else {
+    document.getElementById('installHint').style.display = 'block';
+  }
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
 </body>
 </html>
